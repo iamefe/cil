@@ -856,3 +856,32 @@ On Windows, use Python 3.12+ with pip >= 23 to ensure tree-sitter wheel resoluti
 python -m pip install --upgrade pip setuptools wheel
 pip install cil
 ```
+
+## Ignoring files and directories
+
+CIL reads a `.cilignore` file from the indexed project root before walking files. Anyone can add ignore rules there without changing CIL source.
+
+Example `.cilignore`:
+
+```gitignore
+# generated code and local environments
+generated/
+tools/.venv-chart/
+*.log
+secrets/*.json
+```
+
+Rules:
+
+- One pattern per line.
+- `#` starts a comment.
+- A trailing `/` marks a directory pattern.
+- Patterns match paths relative to the project root or the final path component.
+
+For one-off indexing, the CLI also accepts repeatable flags:
+
+```bash
+cil index /path/to/project --name my-project --ignore-dir generated --ignore-file "*.log"
+```
+
+MCP and API-triggered indexes also honor the project `.cilignore` automatically.

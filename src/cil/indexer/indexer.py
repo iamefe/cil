@@ -2,6 +2,7 @@ import hashlib
 import logging
 import os
 
+from cil.ignore import load_cilignore, matches_ignore_path
 from cil.indexer.ast_parser import ASTParser
 from cil.indexer.anomaly_detector.dispatcher import AnomalyDetector
 from cil.models import CILIndex, FileIndex
@@ -76,14 +77,21 @@ class Indexer:
         enrich: bool = False,
         incremental: bool = False,
         previous_index: CILIndex | None = None,
+        ignore_dirs: list[str] | tuple[str, ...] | None = None,
+        ignore_files: list[str] | tuple[str, ...] | None = None,
     ) -> CILIndex:
         """Walk the directory, parse all Python files, and build the index.
 
-        If incremental=True and previous_index is provided, only re-index
-        files whose hash has changed.
+        Ignore rules come from the project `.cilignore` plus any extra
+        directory/file patterns passed by the caller. If incremental=True and
+        previous_index is provided, only re-index files whose hash changed.
         """
         project_path = str(_norm(project_path))
         real_project = os.path.realpath(project_path)
+
+        cil_dir_patterns, cil_file_patterns = load_cilignore(project_path)
+        dir_ignore_patterns = cil_dir_patterns + list(ignore_dirs or [])
+        file_ignore_patterns = cil_file_patterns + list(ignore_files or [])
 
         # Build previous hash map for incremental mode
         prev_hashes: dict[str, str] = {}
@@ -105,11 +113,20 @@ class Indexer:
         all_anomalies = []
         files_skipped = 0
         files_indexed = 0
+        ignored_dirs = 0
+        ignored_files = 0
         unchanged_files: set[str] = set()
 
         for root, dirs, files in os.walk(project_path):
-            # Skip common non-source directories
-            dirs[:] = [d for d in dirs if not _should_skip_dir(d)]
+            # Skip common non-source directories plus .cilignore/CLI rules.
+            kept_dirs = []
+            for name in dirs:
+                rel_dir = os.path.relpath(os.path.join(root, name), project_path)
+                if _should_skip_dir(name) or matches_ignore_path(rel_dir, dir_ignore_patterns):
+                    ignored_dirs += 1
+                    continue
+                kept_dirs.append(name)
+            dirs[:] = kept_dirs
 
             for fname in files:
                 ext = os.path.splitext(fname)[1]
@@ -117,6 +134,10 @@ class Indexer:
                     continue
 
                 file_path = os.path.join(root, fname)
+                rel_file = os.path.relpath(file_path, project_path)
+                if matches_ignore_path(rel_file, file_ignore_patterns):
+                    ignored_files += 1
+                    continue
                 real_file = os.path.realpath(file_path)
                 if not (real_file.startswith(real_project + os.sep) or real_file == real_project):
                     logging.warning(f"Skipping file outside project scope: {file_path}")
@@ -190,6 +211,8 @@ class Indexer:
 
         if incremental:
             print(f"  Incremental: {files_indexed} files indexed, {files_skipped} skipped")
+        if ignored_dirs or ignored_files:
+            print(f"  Ignore rules: {ignored_dirs} dir(s), {ignored_files} file(s) skipped")
 
         return cil_index
 

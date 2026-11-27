@@ -34,6 +34,10 @@ def main():
     index_parser.add_argument("--force", action="store_true", help="Clear old index before re-indexing")
     index_parser.add_argument("--incremental", action="store_true", help="Only re-index changed files")
     index_parser.add_argument("--mongo", action="store_true", help="Use MongoDB instead of SQLite")
+    index_parser.add_argument("--ignore-dir", action="append", default=[], metavar="PATTERN",
+        help="Extra directory name/path/glob to skip. Repeatable. Also see .cilignore.")
+    index_parser.add_argument("--ignore-file", action="append", default=[], metavar="PATTERN",
+        help="Extra file path/glob to skip. Repeatable. Also see .cilignore.")
 
     # Status command
     status_parser = subparsers.add_parser("status", help="Show index status")
@@ -242,6 +246,8 @@ def _index_sqlite(args):
         enrich=args.enrich,
         incremental=args.incremental,
         previous_index=previous_index,
+        ignore_dirs=args.ignore_dir,
+        ignore_files=args.ignore_file,
     )
 
     sqlite_db.store_index(cil_index, name, db_path)
@@ -281,6 +287,8 @@ def _index_mongodb(args):
         enrich=args.enrich,
         incremental=args.incremental,
         previous_index=previous_index,
+        ignore_dirs=args.ignore_dir,
+        ignore_files=args.ignore_file,
     )
 
     col.replace_one(
