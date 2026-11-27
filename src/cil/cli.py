@@ -56,8 +56,8 @@ def main():
     anom_parser.add_argument("--file", help="Filter by file path")
     anom_parser.add_argument("--mongo", action="store_true", help="Use MongoDB instead of SQLite")
 
-    # Watch command
-    watch_parser = subparsers.add_parser("watch", help="Watch directory for changes and auto-reindex")
+    # Watch command (DISABLED: manual checkpoint indexing only)
+    watch_parser = subparsers.add_parser("watch", help="DISABLED: manual checkpoint indexing only")
     watch_parser.add_argument("project_path", help="Path to the project directory")
     watch_parser.add_argument("--enrich", action="store_true", help="Run LLM semantic enrichment on re-index")
     watch_parser.add_argument("--mongo", action="store_true", help="Use MongoDB instead of SQLite")
@@ -85,8 +85,8 @@ def main():
     sqlite_prune_index = sqlite_sub.add_parser("prune-index", help="Permanently delete inactive rows from index tables")
     sqlite_prune_index.add_argument("project_path", help="Path to the project directory")
 
-    # Watch-all: watch all registered paths from the watch database
-    watch_all_parser = subparsers.add_parser("watch-all", help="Watch all registered paths from watch database")
+    # Watch-all (DISABLED: manual checkpoint indexing only)
+    watch_all_parser = subparsers.add_parser("watch-all", help="DISABLED: manual checkpoint indexing only")
     watch_all_parser.add_argument("--enrich", action="store_true", help="Enable LLM semantic enrichment")
     watch_all_parser.add_argument("--mongo", action="store_true", help="Use MongoDB instead of SQLite")
 
@@ -129,54 +129,63 @@ def main():
             _anomalies_mongodb(args)
 
     elif args.command == "watch":
-        project_path = str(_norm(args.project_path))
-
-        # Validate path exists
-        if not os.path.exists(project_path):
-            print(f"Error: Path does not exist: {project_path}")
-            sys.exit(1)
-
-        # Register and validate in watch database
-        sqlite_db.register_watched_path(project_path)
-
-        from cil.watcher import FileWatcher
-        watcher = FileWatcher(project_path, enrich=args.enrich, use_sqlite=not args.mongo)
-        watcher.start()
+        print("DISABLED: CIL watch is off. Use 'cil index <path> --name <name> --incremental' after changes are consolidated.")
+        return
 
     elif args.command == "watch-all":
-        invalid = sqlite_db.validate_all_paths()
-        if invalid:
-            print(f"Warning: {len(invalid)} invalid path(s) found:")
-            for p in invalid:
-                print(f"  - {p}")
-            print("Run 'cil sqlite prune' to remove invalid paths.\n")
+        print("DISABLED: CIL watch-all is off. CIL is manual checkpoint indexing only.")
+        return
 
-        valid_paths = sqlite_db.get_valid_paths()
-        if not valid_paths:
-            print("No valid paths to watch. Register paths with 'cil watch <path>'.")
-            sys.exit(1)
+        # ORIGINAL AUTO-WATCH DISPATCH COMMENTED OUT 2026-11-27
+#     elif args.command == "watch":
+#         project_path = str(_norm(args.project_path))
 
-        print(f"Watching {len(valid_paths)} path(s):\n")
-        for p in valid_paths:
-            print(f"  - {p}")
-        print()
+#         # Validate path exists
+#         if not os.path.exists(project_path):
+#             print(f"Error: Path does not exist: {project_path}")
+#             sys.exit(1)
 
-        from cil.watcher import FileWatcher
-        import threading
+#         # Register and validate in watch database
+#         sqlite_db.register_watched_path(project_path)
 
-        watchers = []
-        for path in valid_paths:
-            watcher = FileWatcher(path, enrich=args.enrich, use_sqlite=not args.mongo)
-            t = threading.Thread(target=watcher.start, daemon=True)
-            t.start()
-            watchers.append((watcher, t))
+#         from cil.watcher import FileWatcher
+#         watcher = FileWatcher(project_path, enrich=args.enrich, use_sqlite=not args.mongo)
+#         watcher.start()
 
-        try:
-            for watcher, t in watchers:
-                t.join()
-        except KeyboardInterrupt:
-            for watcher, _ in watchers:
-                watcher.stop()
+#     elif args.command == "watch-all":
+#         invalid = sqlite_db.validate_all_paths()
+#         if invalid:
+#             print(f"Warning: {len(invalid)} invalid path(s) found:")
+#             for p in invalid:
+#                 print(f"  - {p}")
+#             print("Run 'cil sqlite prune' to remove invalid paths.\n")
+
+#         valid_paths = sqlite_db.get_valid_paths()
+#         if not valid_paths:
+#             print("No valid paths to watch. Register paths with 'cil watch <path>'.")
+#             sys.exit(1)
+
+#         print(f"Watching {len(valid_paths)} path(s):\n")
+#         for p in valid_paths:
+#             print(f"  - {p}")
+#         print()
+
+#         from cil.watcher import FileWatcher
+#         import threading
+
+#         watchers = []
+#         for path in valid_paths:
+#             watcher = FileWatcher(path, enrich=args.enrich, use_sqlite=not args.mongo)
+#             t = threading.Thread(target=watcher.start, daemon=True)
+#             t.start()
+#             watchers.append((watcher, t))
+
+#         try:
+#             for watcher, t in watchers:
+#                 t.join()
+#         except KeyboardInterrupt:
+#             for watcher, _ in watchers:
+#                 watcher.stop()
 
     elif args.command == "remove":
         sqlite_db.remove_project(args.project_path)

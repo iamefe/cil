@@ -41,42 +41,47 @@ class FileWatcher:
         self._lock = threading.Lock()
 
     def start(self):
-        """Start watching for file changes."""
-        # Validate path exists
-        if not os.path.exists(self.project_path):
-            print(f"Error: Path does not exist: {self.project_path}")
-            sqlite_db.mark_path_invalid(self.project_path, "Path does not exist")
-            return
+        """DISABLED: CIL auto-watch is off; indexing is manual checkpoints only."""
+        print("DISABLED: CIL auto-watch is off. Use manual checkpoint indexing.")
+        return
 
-        # Validate in watch database
-        if not sqlite_db.is_path_valid(self.project_path):
-            print(f"Error: Path is not valid in watch database: {self.project_path}")
-            return
+        # ORIGINAL AUTO-WATCH IMPLEMENTATION COMMENTED OUT 2026-11-27
+#         """Start watching for file changes."""
+#         # Validate path exists
+#         if not os.path.exists(self.project_path):
+#             print(f"Error: Path does not exist: {self.project_path}")
+#             sqlite_db.mark_path_invalid(self.project_path, "Path does not exist")
+#             return
 
-        try:
-            from watchdog.observers import Observer
-            from watchdog.events import FileSystemEventHandler
-        except ImportError:
-            print("watchdog not installed. Install with: pip install watchdog")
-            return
+#         # Validate in watch database
+#         if not sqlite_db.is_path_valid(self.project_path):
+#             print(f"Error: Path is not valid in watch database: {self.project_path}")
+#             return
 
-        self.running = True
-        handler = _make_handler(self)
-        observer = Observer()
-        # SECURITY: watchdog's schedule() has no follow-symlinks option, so
-        # symlink escapes are rejected per event by _is_within_project instead.
-        observer.schedule(handler, self.project_path, recursive=True)
-        observer.start()
-        print(f"Watching {self.project_path} for changes...")
+#         try:
+#             from watchdog.observers import Observer
+#             from watchdog.events import FileSystemEventHandler
+#         except ImportError:
+#             print("watchdog not installed. Install with: pip install watchdog")
+#             return
 
-        try:
-            while self.running:
-                time.sleep(1)
-        except KeyboardInterrupt:
-            self.stop()
-        finally:
-            observer.stop()
-            observer.join()
+#         self.running = True
+#         handler = _make_handler(self)
+#         observer = Observer()
+#         # SECURITY: watchdog's schedule() has no follow-symlinks option, so
+#         # symlink escapes are rejected per event by _is_within_project instead.
+#         observer.schedule(handler, self.project_path, recursive=True)
+#         observer.start()
+#         print(f"Watching {self.project_path} for changes...")
+
+#         try:
+#             while self.running:
+#                 time.sleep(1)
+#         except KeyboardInterrupt:
+#             self.stop()
+#         finally:
+#             observer.stop()
+#             observer.join()
 
     def stop(self):
         """Stop watching."""
