@@ -51,3 +51,9 @@ def test_indexer_honors_extra_ignore_patterns(tmp_path):
     assert str(tmp_path / "keep.py") in paths
     assert str(tmp_path / "skip.py") not in paths
     assert str(extra / "bad.py") not in paths
+
+
+def test_matches_ignore_path_preserves_leading_dots():
+    assert matches_ignore_path(".env.local", [".env.local"])
+    assert matches_ignore_path(".hidden/secret.py", [".hidden"])
+    assert not matches_ignore_path("env.local", [".env.local"])

@@ -48,7 +48,9 @@ def load_cilignore(project_path: str) -> tuple[list[str], list[str]]:
 
 def matches_ignore_path(relative_path: str, patterns: list[str] | tuple[str, ...]) -> bool:
     """Match a slash-normalized relative path against simple ignore patterns."""
-    rel = relative_path.replace("\\", "/").lstrip("./")
+    rel = relative_path.replace("\\", "/")
+    if rel.startswith("./"):
+        rel = rel[2:]
     basename = rel.rsplit("/", 1)[-1]
     for raw in patterns:
         pattern = _clean_pattern(raw)
