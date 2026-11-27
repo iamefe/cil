@@ -17,6 +17,29 @@ def _norm(p: str) -> Path:
 
 
 PYTHON_EXTENSIONS = {".py", ".pyi"}
+EXCLUDED_DIR_NAMES = {
+    "__pycache__", ".git", ".venv", "venv", "node_modules",
+    ".mypy_cache", ".pytest_cache", "dist", "build", "egg-info",
+    "site-packages",
+}
+
+
+def _should_skip_dir(name: str) -> bool:
+    """Skip generated/dependency trees that are not project source.
+
+    Exclusion is deliberately broader than an exact `.venv` match: agent
+    workspaces commonly use named virtualenvs such as `.venv-chart`, and
+    walking their `site-packages` produces huge ASTs that exhaust memory.
+    """
+    lowered = name.lower()
+    return (
+        name in EXCLUDED_DIR_NAMES
+        or lowered.startswith(".venv-")
+        or lowered.endswith("-venv")
+        or lowered.endswith("_venv")
+    )
+
+
 SUPPORTED_EXTENSIONS = {
     ".py", ".pyi",   # Python
     ".ts", ".tsx",   # TypeScript
@@ -86,10 +109,7 @@ class Indexer:
 
         for root, dirs, files in os.walk(project_path):
             # Skip common non-source directories
-            dirs[:] = [d for d in dirs if d not in {
-                "__pycache__", ".git", ".venv", "venv", "node_modules",
-                ".mypy_cache", ".pytest_cache", "dist", "build", "egg-info",
-            }]
+            dirs[:] = [d for d in dirs if not _should_skip_dir(d)]
 
             for fname in files:
                 ext = os.path.splitext(fname)[1]
